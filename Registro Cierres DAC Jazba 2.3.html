@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>DAC Jazba - Registro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;900&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: #f8fafc; }
+        .glass-card { background: rgba(255, 255, 255, 0.9); backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, 0.2); }
+        input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+        
+        /* Optimización para iPhone: Evita el auto-zoom en inputs al usar font-size de al menos 16px */
+        input, select, textarea { font-size: 16px !important; }
+        @media (min-width: 768px) {
+            input, select, textarea { font-size: 14px !important; }
+        }
+
+        .animate-fade-in { animation: fadeIn 0.3s ease-out forwards; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        
+        .switch { position: relative; display: inline-block; width: 34px; height: 20px; }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #cbd5e1; transition: .4s; border-radius: 34px; }
+        .slider:before { position: absolute; content: ""; height: 14px; width: 14px; left: 3px; bottom: 3px; background-color: white; transition: .4s; border-radius: 50%; }
+        input:checked + .slider { background-color: #3b82f6; }
+        input:checked + .slider:before { transform: translateX(14px); }
+    </style>
+</head>
+<body class="min-h-screen pb-12 text-gray-800">
+
+    <header class="bg-blue-600 text-white py-6 shadow-lg mb-8 sticky top-0 z-40">
+        <div class="container mx-auto px-4 flex flex-col md:flex-row justify-between items-center gap-2">
+            <div class="text-center md:text-left">
+                <h1 class="text-2xl md:text-3xl font-black tracking-tighter">DAC Jazba</h1>
+                <p class="text-blue-100 text-[10px] uppercase font-bold tracking-widest">Gestión de Ventas & RR</p>
+            </div>
+            <div id="auth-status" class="text-[10px] bg-blue-700 px-4 py-2 rounded-full font-mono flex items-center gap-2">
+                <span id="status-dot" class="w-2 h-2 rounded-full bg-yellow-400"></span>
+                <span id="status-text">Iniciando...</span>
+            </div>
+        </div>
+    </header>
+
+    <main class="container mx-auto px-4 grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- Sidebar -->
+        <aside class="lg:col-span-3 space-y-4">
+            <div class="glass-card p-4 rounded-2xl shadow-sm border border-blue-200 bg-blue-50/50">
+                <div class="flex items-center justify-between mb-2">
+                    <h2 class="text-[10px] font-bold text-blue-800 uppercase tracking-widest">Sincronización</h2>
+                    <span class="text-[10px] text-green-700 font-bold">ACTIVA</span>
+                </div>
+                <input type="password" id="sheets-url" value="https://script.google.com/macros/s/AKfycbx5nsjShNrW63-eebBoyq2ZIsCuplA2NG1KT6HgJqYH73LIpa4P3-DSD2rZaI17VEYKZA/exec" class="hidden">
+            </div>
+
+            <div class="glass-card p-5 rounded-2xl shadow-sm border border-gray-100">
+                <h2 class="text-sm font-black mb-4 text-gray-800 uppercase tracking-wider">Asesores</h2>
+                <div id="advisors-list" class="space-y-1 mb-4 max-h-48 overflow-y-auto"></div>
+                <div class="mt-4 pt-4 border-t flex gap-2">
+                    <input type="text" id="new-advisor-name" placeholder="Nombre" class="flex-1 text-sm border border-gray-200 rounded-xl px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500">
+                    <button onclick="addAdvisor()" class="bg-blue-600 text-white w-10 h-10 rounded-xl font-bold">+</button>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Formulario -->
+        <section class="lg:col-span-9 space-y-6">
+            <div class="glass-card p-6 md:p-8 rounded-3xl shadow-xl border border-gray-100">
+                <form id="delivery-form" class="space-y-6">
+                    <!-- Selección Base -->
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div class="input-group">
+                            <label class="block text-[10px] font-black text-gray-400 uppercase mb-1">Asesor</label>
+                            <select id="form-advisor" required class="w-full border border-gray-200 rounded-xl px-4 py-3 bg-white focus:ring-2 focus:ring-blue-500 outline-none"></select>
+                        </div>
+                        <div class="input-group">
+                            <label class="block text-[10px] font-black text-gray-400 uppercase mb-1">Fecha</label>
+                            <input type="date" id="form-date" required class="w-full border border-gray-200 rounded-xl px-4 py-3 focus:ring-2 focus:ring-blue-500 outline-none">
+                        </div>
+                        <div class="input-group">
+                            <label class="block text-[10px] font-black text-gray-400 uppercase mb-1">Estado</label>
+                            <select id="form-type" onchange="toggleFormMode()" class="w-full border border-gray-200 rounded-xl px-4 py-3 bg-white">
+                                <option value="venta">Entrega de Venta</option>
+                                <option value="no-entrega">Sin Entrega (Descanso...)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div id="reason-section" class="hidden animate-fade-in">
+                        <div class="p-4 bg-yellow-50 rounded-2xl border border-yellow-200">
+                            <select id="form-reason" class="w-full border border-yellow-300 rounded-xl px-4 py-2">
+                                <option value="Descanso">Descanso</option>
+                                <option value="Vacaciones">Vacaciones</option>
+                                <option value="Permiso">Permiso</option>
+                                <option value="Falta">Falta Injustificada</option>
+                                <option value="Otro">Otro</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Segmento Ventas -->
+                    <div id="sales-section" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <!-- Efectivo -->
+                        <div class="bg-gray-50/50 p-5 rounded-3xl border border-gray-100">
+                            <div class="flex justify-between items-center mb-4">
+                                <h3 class="text-[10px] font-black text-gray-500 uppercase tracking-widest">Efectivo</h3>
+                                <div class="flex items-center gap-2">
+                                    <span class="text-[9px] font-bold text-blue-600 uppercase">¿Liquidar?</span>
+                                    <label class="switch">
+                                        <input type="checkbox" id="force-cash-record" checked>
+                                        <span class="slider"></span>
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="text-center mb-4">
+                                <span id="cash-gross-display" class="text-blue-600 font-mono text-2xl font-black">S/ 0.00</span>
+                            </div>
+                            <div class="grid grid-cols-2 gap-x-4 gap-y-2 mb-4">
+                                <div class="space-y-1">
+                                    <div class="flex items-center gap-2 text-[10px] font-bold text-gray-400"><span>200:</span><input type="number" data-value="200" class="cash-input w-full border-b bg-transparent outline-none py-1"></div>
+                                    <div class="flex items-center gap-2 text-[10px] font-bold text-gray-400"><span>100:</span><input type="number" data-value="100" class="cash-input w-full border-b bg-transparent outline-none py-1"></div>
+                                    <div class="flex items-center gap-2 text-[10px] font-bold text-gray-400"><span>50:</span><input type="number" data-value="50" class="cash-input w-full border-b bg-transparent outline-none py-1"></div>
+                                    <div class="flex items-center gap-2 text-[10px] font-bold text-gray-400"><span>20:</span><input type="number" data-value="20" class="cash-input w-full border-b bg-transparent outline-none py-1"></div>
+                                    <div class="flex items-center gap-2 text-[10px] font-bold text-gray-400"><span>10:</span><input type="number" data-value="10" class="cash-input w-full border-b bg-transparent outline-none py-1"></div>
+                                </div>
+                                <div class="space-y-1">
+                                    <div class="flex items-center gap-2 text-[10px] font-bold text-gray-400"><span>5:</span><input type="number" data-value="5" class="cash-input w-full border-b bg-transparent outline-none py-1"></div>
+                                    <div class="flex items-center gap-2 text-[10px] font-bold text-gray-400"><span>2:</span><input type="number" data-value="2" class="cash-input w-full border-b bg-transparent outline-none py-1"></div>
+                                    <div class="flex items-center gap-2 text-[10px] font-bold text-gray-400"><span>1:</span><input type="number" data-value="1" class="cash-input w-full border-b bg-transparent outline-none py-1"></div>
+                                    <div class="flex items-center gap-2 text-[10px] font-bold text-gray-400"><span>0.5:</span><input type="number" data-value="0.5" class="cash-input w-full border-b bg-transparent outline-none py-1"></div>
+                                    <div class="flex items-center gap-2 text-[10px] font-bold text-gray-400"><span>0.1:</span><input type="number" data-value="0.1" class="cash-input w-full border-b bg-transparent outline-none py-1"></div>
+                                </div>
+                            </div>
+                            <div class="flex justify-between items-center bg-white p-3 rounded-xl border border-red-100">
+                                <label class="text-[9px] font-black text-red-500 uppercase">Vuelto (-)</label>
+                                <input type="number" id="form-change" step="0.10" class="w-20 text-right font-bold text-red-600 outline-none" placeholder="0.00">
+                            </div>
+                        </div>
+
+                        <!-- Transferencias -->
+                        <div class="bg-gray-50/50 p-5 rounded-3xl border border-gray-100">
+                            <h3 class="text-[10px] font-black text-gray-500 uppercase mb-4 tracking-widest">Transferencias</h3>
+                            <div class="space-y-2" id="transfers-inputs">
+                                <div class="flex justify-between text-[10px] font-black text-gray-400"><span>YAPE</span><input type="number" step="0.01" data-type="Yape" class="transfer-input w-24 text-right border-b bg-transparent outline-none focus:border-green-500 py-1"></div>
+                                <div class="flex justify-between text-[10px] font-black text-gray-400"><span>PLIN</span><input type="number" step="0.01" data-type="Plin" class="transfer-input w-24 text-right border-b bg-transparent outline-none focus:border-green-500 py-1"></div>
+                                <div class="flex justify-between text-[10px] font-black text-gray-400"><span>BCP</span><input type="number" step="0.01" data-type="BCP" class="transfer-input w-24 text-right border-b bg-transparent outline-none focus:border-green-500 py-1"></div>
+                                <div class="flex justify-between text-[10px] font-black text-gray-400"><span>IBK</span><input type="number" step="0.01" data-type="Interbank" class="transfer-input w-24 text-right border-b bg-transparent outline-none focus:border-green-500 py-1"></div>
+                                <div class="flex justify-between text-[10px] font-black text-gray-400"><span>POS</span><input type="number" step="0.01" data-type="POS" class="transfer-input w-24 text-right border-b bg-transparent outline-none focus:border-green-500 py-1"></div>
+                                <div class="flex justify-between text-[10px] font-black text-gray-400"><span>CRÉDITO</span><input type="number" step="0.01" data-type="Crédito" class="transfer-input w-24 text-right border-b bg-transparent outline-none focus:border-green-500 py-1"></div>
+                            </div>
+                            <div class="mt-4 pt-2 border-t text-right">
+                                <span id="transfer-total" class="text-green-600 font-mono font-bold">S/ 0.00</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Caja Chica -->
+                    <div class="glass-card p-4 rounded-3xl border border-blue-100 bg-blue-50/20">
+                        <div class="flex justify-between items-center mb-3">
+                            <h3 class="text-[10px] font-black text-blue-800 uppercase tracking-widest">Gastos Caja Chica</h3>
+                            <button type="button" onclick="addExtraMovementRow()" class="text-[9px] bg-blue-600 text-white px-3 py-1 rounded-full font-bold">+ Gasto</button>
+                        </div>
+                        <div id="extra-movements-container" class="space-y-2"></div>
+                    </div>
+
+                    <div class="text-center pt-2">
+                        <p class="text-[10px] text-gray-400 uppercase font-black mb-1">Gran Total Venta</p>
+                        <h2 id="grand-total" class="text-4xl font-black text-gray-900 font-mono tracking-tighter">S/ 0.00</h2>
+                    </div>
+
+                    <!-- SEGMENTO RR -->
+                    <div class="glass-card p-5 rounded-3xl border border-purple-100 bg-purple-50/20">
+                        <div class="flex justify-between items-center mb-4">
+                            <h3 class="text-[10px] font-black text-purple-800 uppercase tracking-widest">Recarga y Recaudo</h3>
+                            <button type="button" onclick="addRRRow()" class="text-[9px] bg-purple-600 text-white px-4 py-2 rounded-full font-bold">+ Nueva RR</button>
+                        </div>
+                        <div id="rr-movements-container" class="space-y-3"></div>
+                    </div>
+
+                    <div class="flex flex-col gap-3 pt-4">
+                        <button type="submit" id="save-btn" class="w-full bg-blue-600 text-white py-5 rounded-2xl font-black shadow-xl hover:bg-blue-700 active:scale-95 transition-all text-lg">GUARDAR REGISTRO</button>
+                        <button type="button" onclick="resetForm()" class="w-full py-3 text-gray-400 font-bold uppercase text-[10px] tracking-widest">Limpiar Formulario</button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Historial -->
+            <div class="glass-card rounded-3xl shadow-lg border border-gray-100 overflow-hidden">
+                <div class="p-5 border-b flex justify-between items-center bg-white">
+                    <h2 class="text-sm font-black uppercase tracking-widest">Historial Local</h2>
+                    <button onclick="exportToExcel()" class="bg-green-600 text-white px-4 py-2 rounded-xl text-[10px] font-bold uppercase">Excel</button>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left">
+                        <tbody id="history-body" class="divide-y text-xs"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <div id="custom-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+        <div class="bg-white p-8 rounded-[2.5rem] max-w-sm w-full shadow-2xl">
+            <h3 id="modal-title" class="text-xl font-black mb-2"></h3>
+            <p id="modal-msg" class="text-gray-500 mb-6 text-sm"></p>
+            <div class="flex flex-col gap-2">
+                <button id="modal-confirm-btn" class="bg-red-600 text-white py-3 rounded-2xl font-bold shadow-lg">Confirmar Borrado</button>
+                <button onclick="closeModal()" class="text-gray-400 font-bold py-2">Cancelar</button>
+            </div>
+        </div>
+    </div>
+    <div id="toast" class="fixed bottom-10 left-1/2 -translate-x-1/2 md:left-auto md:translate-x-0 md:right-10 bg-gray-900 text-white px-8 py-4 rounded-2xl shadow-2xl transition-all opacity-0 translate-y-20 z-50 font-bold text-center"></div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, onAuthStateChanged, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, collection, onSnapshot, addDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'dac-jazba-prod-v2-3';
+        let user = null, db = null;
+        let advisors = ["Christian", "Milagros", "Karen", "Samuel", "Daniel", "Jhes"], records = [];
+
+        const loadLocalData = () => {
+            const sA = localStorage.getItem('jazba_advisors'); if (sA) advisors = JSON.parse(sA);
+            const sH = localStorage.getItem('jazba_history'); if (sH) records = JSON.parse(sH);
+            renderAdvisors(); renderHistory();
+        };
+
+        const saveLocalState = () => {
+            localStorage.setItem('jazba_advisors', JSON.stringify(advisors));
+            localStorage.setItem('jazba_history', JSON.stringify(records));
+        };
+
+        const init = async () => {
+            try {
+                if (typeof __firebase_config !== 'undefined') {
+                    const config = JSON.parse(__firebase_config);
+                    const app = initializeApp(config);
+                    const auth = getAuth(app);
+                    db = getFirestore(app);
+                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) await signInWithCustomToken(auth, __initial_auth_token);
+                    else await signInAnonymously(auth);
+                    onAuthStateChanged(auth, (u) => {
+                        if (u) {
+                            user = u;
+                            document.getElementById('status-dot').className = 'w-2 h-2 rounded-full bg-green-500';
+                            document.getElementById('status-text').innerText = 'CONECTADO';
+                            startCloudListening();
+                        }
+                    });
+                } else { throw new Error(); }
+            } catch (e) {
+                document.getElementById('status-dot').className = 'w-2 h-2 rounded-full bg-blue-400';
+                document.getElementById('status-text').innerText = 'MODO LOCAL';
+                loadLocalData();
+            }
+        };
+
+        const startCloudListening = () => {
+            const sCol = collection(db, 'artifacts', appId, 'public', 'data', 'app_settings');
+            const rCol = collection(db, 'artifacts', appId, 'public', 'data', 'records');
+            onSnapshot(doc(sCol, 'advisors'), (s) => {
+                if (s.exists()) { advisors = s.data().list || []; renderAdvisors(); }
+                else if(user) setDoc(doc(sCol, 'advisors'), { list: advisors });
+            });
+            onSnapshot(rCol, (s) => {
+                records = []; s.forEach(d => records.push({ id: d.id, ...d.data() }));
+                records.sort((a, b) => new Date(b.date) - new Date(a.date));
+                renderHistory();
+            });
+        };
+
+        window.renderAdvisors = () => {
+            const l = document.getElementById('advisors-list'), s = document.getElementById('form-advisor');
+            l.innerHTML = ''; s.innerHTML = '<option value="">Asesor...</option>';
+            advisors.forEach(n => {
+                l.innerHTML += `<div class="flex justify-between items-center p-2 hover:bg-gray-50 rounded-lg"><span>${n}</span><button onclick="removeAdvisor('${n}')" class="text-red-300 font-bold px-2">×</button></div>`;
+                s.innerHTML += `<option value="${n}">${n}</option>`;
+            });
+        };
+
+        window.addAdvisor = async () => {
+            const n = document.getElementById('new-advisor-name').value.trim();
+            if (!n || advisors.includes(n)) return;
+            advisors.push(n);
+            if (user) await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'app_settings', 'advisors'), { list: advisors });
+            else { saveLocalState(); renderAdvisors(); }
+            document.getElementById('new-advisor-name').value = '';
+        };
+
+        window.removeAdvisor = (n) => confirmAction("Eliminar Asesor", `¿Quitar a ${n}?`, async () => {
+            advisors = advisors.filter(x => x !== n);
+            if (user) await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'app_settings', 'advisors'), { list: advisors });
+            else { saveLocalState(); renderAdvisors(); }
+        });
+
+        window.toggleFormMode = () => {
+            const m = document.getElementById('form-type').value;
+            document.getElementById('sales-section').className = m === 'venta' ? 'grid grid-cols-1 md:grid-cols-2 gap-6' : 'hidden';
+            document.getElementById('reason-section').className = m === 'no-entrega' ? 'animate-fade-in block' : 'hidden';
+            calculateTotals();
+        };
+
+        const cI = document.querySelectorAll('.cash-input'), tI = document.querySelectorAll('.transfer-input'), vI = document.getElementById('form-change');
+
+        window.addExtraMovementRow = () => {
+            const c = document.getElementById('extra-movements-container'), r = 'ex_' + Date.now(), d = document.createElement('div');
+            d.id = r; d.className = 'flex gap-2 bg-white p-2 rounded-xl border border-gray-100 animate-fade-in';
+            d.innerHTML = `<select class="extra-type bg-gray-50 border-none rounded-xl px-2 py-2 font-bold focus:ring-0"><option value="salida">Out (-)</option><option value="ingreso">In (+)</option></select><input type="text" placeholder="Concepto" class="extra-desc flex-1 bg-gray-50 border-none rounded-xl px-3 py-2 outline-none"><input type="number" step="0.1" class="extra-amount w-16 bg-gray-50 border-none rounded-xl text-right px-2 font-black outline-none" placeholder="0.00"><button type="button" onclick="document.getElementById('${r}').remove(); calculateTotals();" class="text-red-400 p-1">×</button>`;
+            c.appendChild(d); d.querySelectorAll('input, select').forEach(i => i.addEventListener('input', calculateTotals));
+        };
+
+        window.addRRRow = () => {
+            const c = document.getElementById('rr-movements-container'), r = 'rr_' + Date.now(), d = document.createElement('div');
+            d.id = r; d.className = 'flex flex-col gap-2 bg-white p-4 rounded-2xl border border-purple-100 animate-fade-in';
+            d.innerHTML = `<div class="flex gap-2"><select class="rr-category flex-1 bg-purple-50/50 border-none rounded-xl px-3 py-2 font-bold focus:ring-0"><option value="recarga">Recarga</option><option value="recaudo">Recaudo</option></select><select class="rr-operation flex-1 bg-purple-50/50 border-none rounded-xl px-3 py-2 font-bold focus:ring-0"><option value="envio">Envío</option><option value="venta">Venta</option><option value="extorno">Extorno</option></select></div><div class="flex items-center gap-2"><span class="text-purple-400 font-bold">S/</span><input type="number" step="0.01" class="rr-amount w-full bg-purple-50/50 border-none rounded-xl text-right px-4 py-2 font-black outline-none" placeholder="0.00"><button type="button" onclick="document.getElementById('${r}').remove();" class="text-red-400 font-bold p-2">×</button></div>`;
+            c.appendChild(d);
+        };
+
+        function calculateTotals() {
+            let cG = 0, tT = 0; if (document.getElementById('form-type').value === 'venta') { cI.forEach(i => cG += (parseFloat(i.value) || 0) * parseFloat(i.dataset.value)); tI.forEach(i => tT += (parseFloat(i.value) || 0)); }
+            const cV = parseFloat(vI.value) || 0, cN = cG - cV;
+            document.getElementById('cash-gross-display').innerText = `S/ ${cG.toFixed(2)}`;
+            document.getElementById('transfer-total').innerText = `S/ ${tT.toFixed(2)}`;
+            document.getElementById('grand-total').innerText = `S/ ${(cN + tT).toFixed(2)}`;
+            let inc = 0, exp = 0; document.querySelectorAll('#extra-movements-container > div').forEach(row => { const amt = parseFloat(row.querySelector('.extra-amount').value) || 0; if (row.querySelector('.extra-type').value === 'ingreso') inc += amt; else exp += amt; });
+            document.getElementById('extra-income-total').innerText = `S/ ${inc.toFixed(2)}`;
+            document.getElementById('extra-expense-total').innerText = `S/ ${exp.toFixed(2)}`;
+        }
+
+        [...cI, ...tI, vI].forEach(i => i.addEventListener('input', calculateTotals));
+
+        document.getElementById('delivery-form').addEventListener('submit', async (e) => {
+            e.preventDefault(); const b = document.getElementById('save-btn'), uL = document.getElementById('sheets-url').value, fV = document.getElementById('force-cash-record').checked;
+            b.disabled = true; b.innerText = "Sincronizando...";
+            const eM = [], rM = [];
+            document.querySelectorAll('#extra-movements-container > div').forEach(r => { const a = parseFloat(r.querySelector('.extra-amount').value); if(a>0) eM.push({type: r.querySelector('.extra-type').value, desc: r.querySelector('.extra-desc').value || '-', amount: a}); });
+            document.querySelectorAll('#rr-movements-container > div').forEach(r => { const a = parseFloat(r.querySelector('.rr-amount').value); if(a>0) rM.push({category: r.querySelector('.rr-category').value, operation: r.querySelector('.rr-operation').value, amount: a}); });
+            const cD = {}, tD = {}; cI.forEach(i => { if(i.value) cD[i.dataset.value] = parseInt(i.value); }); tI.forEach(i => { if(i.value) tD[i.dataset.type] = parseFloat(i.value); });
+            let d = { advisor: document.getElementById('form-advisor').value, date: document.getElementById('form-date').value, type: document.getElementById('form-type').value, timestamp: new Date().toISOString(), extraMovements: eM, recargaRecaudoMovements: rM, cashDetails: cD, transferDetails: tD, cashGross: parseFloat(document.getElementById('cash-gross-display').innerText.replace('S/ ', '')), changeVal: parseFloat(vI.value) || 0, total: parseFloat(document.getElementById('grand-total').innerText.replace('S/ ', '')), reason: document.getElementById('form-reason').value, forceVentas: fV };
+            try {
+                if (user) await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'records'), d);
+                else { records.unshift(d); if (records.length > 30) records.pop(); saveLocalState(); renderHistory(); }
+                await fetch(uL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d) });
+                showToast("✓ REGISTRO GUARDADO"); resetForm();
+            } catch (err) { showToast("Error al procesar"); }
+            b.disabled = false; b.innerText = "GUARDAR REGISTRO";
+        });
+
+        window.resetForm = () => { document.getElementById('delivery-form').reset(); document.getElementById('extra-movements-container').innerHTML = ''; document.getElementById('rr-movements-container').innerHTML = ''; document.getElementById('form-date').valueAsDate = new Date(); document.getElementById('force-cash-record').checked = true; calculateTotals(); toggleFormMode(); };
+
+        function renderHistory() {
+            const b = document.getElementById('history-body'); b.innerHTML = '';
+            records.forEach((r, i) => {
+                const v = r.type === 'venta', tV = r.cashGross > 0 || r.total > 0 || r.forceVentas;
+                let dV = v ? (tV ? 'S/' + r.cashGross.toFixed(2) : 'Solo RR') : r.reason;
+                b.innerHTML += `<tr class="hover:bg-gray-50"><td class="p-4 font-bold text-gray-400">${r.date.split('-').slice(1).join('/')}</td><td class="p-4 font-black text-gray-800">${r.advisor}</td><td class="p-4 text-right font-bold text-blue-600">${dV}</td><td class="p-4 text-center"><button onclick="deleteRecord('${r.id || i}')" class="text-red-300 font-bold px-2">×</button></td></tr>`;
+            });
+        }
+
+        window.deleteRecord = (id) => confirmAction("Eliminar", "¿Borrar registro del historial?", async () => { if (user && isNaN(id)) await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'records', id)); else { records.splice(id, 1); saveLocalState(); renderHistory(); } });
+        window.exportToExcel = () => { if(!records.length) return showToast("Sin datos"); const ws = XLSX.utils.json_to_sheet(records.map(r => ({ Fecha: r.date, Asesor: r.advisor, Efectivo: r.cashGross, Total: r.total, Tipo: r.type }))); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Ventas"); XLSX.writeFile(wb, `Respaldo_Jazba.xlsx`); };
+        window.showToast = (m) => { const t = document.getElementById('toast'); t.innerText = m; t.className = 'fixed bottom-10 left-1/2 -translate-x-1/2 bg-gray-900 text-white px-8 py-4 rounded-2xl shadow-2xl transition-all opacity-100 translate-y-0 z-50 font-bold'; setTimeout(() => t.className = 'opacity-0 translate-y-20', 3000); };
+        let cCb = null; window.confirmAction = (t, m, c) => { document.getElementById('modal-title').innerText = t; document.getElementById('modal-msg').innerText = m; document.getElementById('custom-modal').classList.remove('hidden'); cCb = c; };
+        window.closeModal = () => document.getElementById('custom-modal').classList.add('hidden');
+        document.getElementById('modal-confirm-btn').onclick = () => { if (cCb) cCb(); closeModal(); };
+        init(); document.getElementById('form-date').valueAsDate = new Date();
+    </script>
+</body>
+</html>
